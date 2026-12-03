@@ -1,4 +1,7 @@
 import React from "react";
+import {resolveIiifContent} from "./iiif-content.js";
+
+export {resolveIiifContent};
 
 // Canopy's MDX props, as 1.x authors write them for Clover 3, translated into Clover 4's
 // (`@nulib/clover`). The MDX API is a contract (AGENTS.md): every option keeps working
@@ -23,7 +26,8 @@ function cssLength(value) {
 /*
  * The Viewer's information panel: Clover 3's tabs, as Clover 4's sections. A section is
  * left out where its option is `false`, as the tab was; the map only where `map.enabled`
- * asks for it, as Clover 3 drew none by default.
+ * asks for it, as Clover 3 drew none by default. Clover's own sections, given none by
+ * name, are all of them but the map (Clover 4.11), so `map.enabled` names them all.
  */
 const PANEL_SECTIONS = [
   ["about", (panel) => panel.renderAbout !== false],
@@ -35,6 +39,13 @@ const PANEL_SECTIONS = [
   ["transcript", (panel) => panel.renderSupplementing !== false],
   ["annotations", (panel) => panel.renderAnnotation !== false],
 ];
+
+/** The sections Clover's panel offers where a page names none: every one but the map. */
+const CLOVER_SECTIONS = PANEL_SECTIONS.map(([name]) => name).filter((name) => name !== "map");
+
+const isCloverSections = (sections) =>
+  sections.length === CLOVER_SECTIONS.length &&
+  sections.every((name, index) => name === CLOVER_SECTIONS[index]);
 
 /**
  * OpenSeadragon's options that Clover 4's Canvas reads by the same name and meaning
@@ -79,6 +90,7 @@ export function toViewerProps(props = {}) {
   const opts = isPlainObject(options) ? options : {};
   const panel = isPlainObject(opts.informationPanel) ? opts.informationPanel : {};
   const out = { ...rest };
+  if (out.iiifContent !== undefined) out.iiifContent = resolveIiifContent(out.iiifContent);
   /*
    * Clover 3 drew its collection browser whatever `showTitle` said, only the title hidden:
    * without the title, Clover 4's Collection line alone, and no header for a Manifest.
@@ -96,7 +108,7 @@ export function toViewerProps(props = {}) {
   const sections = PANEL_SECTIONS.filter(([, shown]) => shown(panel, opts)).map(
     ([name]) => name,
   );
-  if (sections.length !== PANEL_SECTIONS.length) out.panelSections = sections;
+  if (!isCloverSections(sections)) out.panelSections = sections;
   const labels = {};
   if (typeof panel.annotationTabLabel === "string" && panel.annotationTabLabel) {
     labels.annotations = panel.annotationTabLabel;
@@ -164,6 +176,7 @@ export function toItemsProps(props = {}, width) {
   const { options, height, className, style, ...rest } = props || {};
   const opts = isPlainObject(options) ? options : {};
   const out = { layout: "slider", ...rest };
+  if (out.iiifContent !== undefined) out.iiifContent = resolveIiifContent(out.iiifContent);
   const step = stepAt(opts, width);
   if (opts.breakpoints || opts.slidesPerView) out.perView = step.slidesPerView;
   const css = { ...(isPlainObject(style) ? style : {}) };
@@ -190,6 +203,10 @@ export function toCanvasProps(props = {}) {
     ...rest
   } = props || {};
   const out = { ...rest };
+  // The picture's address, as the Viewer's: a site's own path under its base path.
+  for (const key of ["iiifContent", "src"]) {
+    if (out[key] !== undefined) out[key] = resolveIiifContent(out[key]);
+  }
   const name = label || alt;
   if (name) out.label = name;
   const options = canvasOptions(openSeadragonConfig);
@@ -331,7 +348,7 @@ export function cloverScroll(viewer, templates) {
   return function CanopyScroll(props) {
     return React.createElement(viewer.Viewer, {
       template: templates.Document,
-      iiifContent: props && props.iiifContent,
+      iiifContent: resolveIiifContent(props && props.iiifContent),
     });
   };
 }

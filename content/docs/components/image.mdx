@@ -27,7 +27,7 @@ description: Pan-zoom image viewer powered by Clover.
 
 | Prop              | Type    | Required | Notes                                                          |
 | ----------------- | ------- | -------- | -------------------------------------------------------------- |
-| `src`             | string  | ✅       | IIIF Image API endpoint or static asset URL.                   |
+| `src`             | string  | ✅       | IIIF Image API endpoint or static asset URL. A path on the site takes the site's base path. |
 | `isTiledImage`    | boolean |          | Set to `true` for IIIF Image API URLs so Clover fetches tiles. |
 | `height`          | string  |          | CSS height for the viewport (`600px` default).                 |
 | `alt`             | string  |          | Accessible alt text for the rendered canvas.                   |

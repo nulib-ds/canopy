@@ -17,7 +17,7 @@ description: Horizontal carousel for IIIF collections and Canopy facet feeds.
 
 | Prop | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `iiifContent` | string | ✅ | IIIF Collection URL or Canopy facet JSON (`/api/facet/...`). |
+| `iiifContent` | string | ✅ | IIIF Collection URL or Canopy facet JSON (`/api/facet/...`). A path on the site takes the site's base path. |
 | `height` | string | | CSS height for the viewport area. |
 | `options` | object | | Merged with the defaults from `sliderOptions.js`. Each width's `slidesPerView` and `spaceBetween` in `breakpoints` (and their values outside it) set how many slides fill the row and the space between them. Clover 3's other slider options have no effect. |
 | `className` | string | | Adds classes to the slider container. |
