@@ -17,7 +17,7 @@ description: Using the Clover IIIF viewer for manifests and collections.
 
 | Prop          | Type   | Required | Notes                                                     |
 | ------------- | ------ | -------- | --------------------------------------------------------- |
-| `iiifContent` | string | ✅       | IIIF Manifest or Collection URL.                          |
+| `iiifContent` | string | ✅       | IIIF Manifest or Collection URL, or a path on the site (`/api/facet/...`), which takes the site's base path. |
 | `options`     | object |          | Merged with Canopy’s defaults before passing into Clover. |
 | `className`   | string |          | Adds classes to the viewer container.                     |
 | `height`      | string |          | CSS height override for the viewport.                     |

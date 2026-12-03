@@ -1,5 +1,17 @@
 [
   {
+    "version": "2.0.3",
+    "date": "2026-12-02",
+    "summary": "IIIF drawn with Clover 4.12.7, and a Viewer given a path on the site draws it.",
+    "highlights": [
+      "Clover 4.12.7: places named in About and shown on a map over the image, and the panel’s lists and an image’s annotations one Tab stop each, gone through by the arrow keys.",
+      "A Viewer, Image or Scroll given a path on the site (/api/facet/…) draws it; such a path, a Slider’s too, takes the site’s base path.",
+      "A Viewer with map.enabled keeps its Map section.",
+      "On a touch screen, one finger scrolls the page past a viewer and two move the image.",
+      "A Manifest that is part of a Collection names it in About, as Part of, without the panel’s Collection section, as in 1.x."
+    ]
+  },
+  {
     "version": "2.0.2",
     "date": "2026-11-18",
     "summary": "Refinements to the look: the hero, sliders, header, work page, spacing and default colors.",

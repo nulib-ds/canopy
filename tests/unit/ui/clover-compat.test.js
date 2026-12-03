@@ -27,8 +27,9 @@ const SLIDER_DEFAULTS = {
 
 // Runs each case through the module in a child process and returns the results by
 // name. The module is ESM in a CommonJS package, so esbuild compiles it first, React
-// stubbed: only its translations run here, never a factory's component.
-function run(cases) {
+// stubbed: only its translations run here, never a factory's component. `env` is the
+// child's environment beside this one (a site's `CANOPY_BASE_PATH`).
+function run(cases, env = {}) {
   const script = `
     const { build } = await import('esbuild');
     const stubReact = {
@@ -57,6 +58,7 @@ function run(cases) {
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
     cwd: repoRoot,
     encoding: 'utf8',
+    env: { ...process.env, ...env },
   });
   if (result.status !== 0) throw new Error(result.stderr);
   return JSON.parse(result.stdout);
@@ -167,8 +169,18 @@ describe('the Viewer', () => {
   });
 
   test("leaves the map out unless map.enabled asks for it, as Clover 3's default did", () => {
-    expect(out.clover3.panelSections).not.toContain('map');
-    expect(out.map).not.toHaveProperty('panelSections');
+    // Clover's own sections, given none by name, leave out the map (Clover 4.11).
+    expect(out.clover3).not.toHaveProperty('panelSections');
+    expect(out.map.panelSections).toEqual([
+      'about',
+      'targets',
+      'collection',
+      'contents',
+      'search',
+      'map',
+      'transcript',
+      'annotations',
+    ]);
   });
 
   test("leaves out each section its option turns off, and names its tabs", () => {
@@ -229,6 +241,65 @@ describe('the Slider', () => {
 describe('Image', () => {
   test("names the Canvas by its alt, and keeps Canopy's figure props to itself", () => {
     expect(out.canvas).toEqual({ iiifContent: 'm', label: 'A map', options: { minZoomImageRatio: 0.5 } });
+  });
+});
+
+// Clover loads a string as a URL only where it begins `http(s)://` and decodes anything
+// else as a content state, so a site's own path (`/api/facet/…`, as the docs teach) is
+// made whole first: under the site's base path, against the page.
+describe("a site's own IIIF path", () => {
+  const page = 'https://example.org/canopy/docs/components/viewer.html';
+  const at = (value, options = {}) => ['resolveIiifContent', value, { basePath: '/canopy', page, ...options }];
+  let paths;
+  beforeAll(() => {
+    paths = run(
+      {
+        rooted: at('/api/facet/subject/maps.json'),
+        rootedUnderBase: at('/canopy/api/facet/subject/maps.json'),
+        rootedNoBase: at('/api/facet/subject/maps.json', { basePath: '', page: 'http://127.0.0.1:4317/components.html' }),
+        pageRelative: at('../../iiif/m1.json'),
+        schemeRelative: at('//iiif.example.org/m.json'),
+        url: at('https://iiif.example.org/m.json'),
+        contentState: at('JTdCJTIyaWQlMjIlM0ElMjJodHRwcyUzQSUyRiUyRmV4YW1wbGUub3JnJTIyJTdE'),
+        json: at({ id: 'https://iiif.example.org/m.json', type: 'Manifest' }),
+        noPage: at('/api/facet/subject/maps.json', { page: null }),
+        // Each part's props, with the site's base path from its environment and no page,
+        // as on the server.
+        viewer: ['toViewerProps', { iiifContent: '/api/facet/subject/maps.json' }],
+        slider: ['toItemsProps', { iiifContent: '/api/facet/subject/maps.json' }, 1200],
+        image: ['toCanvasProps', { src: '/images/map.png', alt: 'A map' }],
+        imageIiif: ['toCanvasProps', { iiifContent: '/iiif/m1.json', alt: 'A map' }],
+      },
+      { CANOPY_BASE_PATH: '/canopy' },
+    );
+  });
+
+  test("a root-relative path takes the base path and the page's origin", () => {
+    expect(paths.rooted).toBe('https://example.org/canopy/api/facet/subject/maps.json');
+    expect(paths.rootedUnderBase).toBe('https://example.org/canopy/api/facet/subject/maps.json');
+    expect(paths.rootedNoBase).toBe('http://127.0.0.1:4317/api/facet/subject/maps.json');
+  });
+
+  test('a path relative to the page or its scheme is made whole against the page', () => {
+    expect(paths.pageRelative).toBe('https://example.org/canopy/iiif/m1.json');
+    expect(paths.schemeRelative).toBe('https://iiif.example.org/m.json');
+  });
+
+  test('a URL, a content state or a resource as JSON is passed on as it is', () => {
+    expect(paths.url).toBe('https://iiif.example.org/m.json');
+    expect(paths.contentState).toBe('JTdCJTIyaWQlMjIlM0ElMjJodHRwcyUzQSUyRiUyRmV4YW1wbGUub3JnJTIyJTdE');
+    expect(paths.json).toEqual({ id: 'https://iiif.example.org/m.json', type: 'Manifest' });
+  });
+
+  test('without a page, a root-relative path takes the base path alone', () => {
+    expect(paths.noPage).toBe('/canopy/api/facet/subject/maps.json');
+  });
+
+  test('the Viewer, Slider and Image each resolve theirs', () => {
+    expect(paths.viewer.iiifContent).toBe('/canopy/api/facet/subject/maps.json');
+    expect(paths.slider.iiifContent).toBe('/canopy/api/facet/subject/maps.json');
+    expect(paths.image).toMatchObject({ src: '/canopy/images/map.png', label: 'A map' });
+    expect(paths.imageIiif.iiifContent).toBe('/canopy/iiif/m1.json');
   });
 });
 
