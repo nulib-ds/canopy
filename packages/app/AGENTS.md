@@ -69,6 +69,7 @@ Clover 4 spike (2.x Phase 1)
   - A translation module (`toViewerProps`, `toItemsProps`, `toCanvasProps`) used by both runtimes and the UI wrappers renders every fixture page with no console errors and no failed requests.
   - `Image`'s `alt` reaches the Canvas as its name.
   - Primitives render on the server from `@nulib/clover` in about 10ms: no `div[role=group]`, a `lang` on each value, `clover-*` classes, and a `clover-read-more` wrapper around Summary. Update `tests/unit/ui/clover-wrappers.test.js` to that markup on purpose.
+  - Clover sanitizes a value's HTML only once a page mounts, and Canopy's pages never mount: `ui/src/iiif/iiif-html.js` sanitizes the HTML IIIF allows in `summary`, `metadata` and `requiredStatement` on the server, by Clover's rules (`core/sanitize.ts`). Check it against them when Clover moves to a new minor (2026-12-12).
 - **Accessibility.**
   - Clover 3's register entries (C6–C9, C18) all clear.
   - With R1 removed and the stylesheets loaded, the fixture's only failure is C1 (the hero carousel).

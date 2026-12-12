@@ -81,6 +81,8 @@
     "charm": "^1.0.2",
     "esbuild": "^0.21.4",
     "flexsearch": "~0.8.212",
+    "hast-util-from-html": "^2.1.0",
+    "hast-util-sanitize": "^5.0.2",
     "hast-util-to-html": "^9.0.5",
     "js-yaml": "^4.1.0",
     "leaflet": "^1.9.4",

@@ -6,6 +6,7 @@ import {
   RequiredStatement as CloverRequiredStatement,
   Summary as CloverSummary,
 } from "@nulib/clover/primitives";
+import {iiifHtml} from "./iiif-html.js";
 
 function hasInternationalValue(value) {
   if (!value || typeof value !== "object") return false;
@@ -245,6 +246,33 @@ function renderCustomValue(item, customContent) {
   return language && language !== "none" ? <span lang={language}>{values}</span> : values;
 }
 
+// Elements that hold only phrasing content, as Clover lists them (`ui/Markup.tsx`).
+const PHRASING = new Set([
+  "p", "span", "h1", "h2", "h3", "h4", "h5", "h6", "a", "b", "i", "em", "strong", "small",
+  "sub", "sup", "label",
+]);
+
+// Sanitized IIIF HTML in `as`, or in a `div` where it holds a paragraph `as` cannot.
+function HtmlValue({ as: Tag = "span", html, ...rest }) {
+  const Box = PHRASING.has(Tag) && /<p[\s>]/i.test(html) ? "div" : Tag;
+  return <Box {...rest} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+// A value IIIF reads as HTML, sanitized, in place of the plain text Clover draws on the
+// server; undefined for plain text, which Clover draws as before.
+function renderHtmlValue(item, language) {
+  const value = iiifHtml(item && item.value, language);
+  return value ? <HtmlValue html={value.html} lang={value.lang} dir={value.dir} /> : undefined;
+}
+
+// Clover's Summary draws its text in `as`, inside ReadMore. This `as` draws the
+// sanitized HTML instead and keeps the rest: Clover's wrapper, class, `lang` and `dir`.
+function summaryAs(as, html) {
+  return function SummaryHtml({ children, ...rest }) {
+    return <HtmlValue as={as} html={html} {...rest} />;
+  };
+}
+
 export function Label({ manifest, label, ...rest }) {
   const intl = label || (manifest && manifest.label);
   if (!hasInternationalValue(intl)) return null;
@@ -254,8 +282,16 @@ export function Label({ manifest, label, ...rest }) {
 export function Summary({ manifest, summary, ...rest }) {
   const intl = summary || (manifest && manifest.summary);
   if (!hasInternationalValue(intl)) return null;
-  const {style, ...others} = rest;
-  return <CloverSummary value={intl} style={{"--clover-summary-lines": "none", ...(style || {})}} {...others} />;
+  const {style, as = "p", ...others} = rest;
+  const html = iiifHtml(intl, others.language);
+  return (
+    <CloverSummary
+      value={intl}
+      as={html ? summaryAs(as, html.html) : as}
+      style={{"--clover-summary-lines": "none", ...(style || {})}}
+      {...others}
+    />
+  );
 }
 
 export function Metadata({ manifest, metadata, customValueContent, ...rest }) {
@@ -266,13 +302,11 @@ export function Metadata({ manifest, metadata, customValueContent, ...rest }) {
     customValueContent,
     autoCustomContent
   );
-  return (
-    <CloverMetadata
-      value={items}
-      renderValue={mergedCustomContent ? (item) => renderCustomValue(item, mergedCustomContent) : undefined}
-      {...rest}
-    />
-  );
+  // The author's content or a facet link first, then a value IIIF reads as HTML.
+  const renderValue = (item) =>
+    (mergedCustomContent ? renderCustomValue(item, mergedCustomContent) : undefined) ??
+    renderHtmlValue(item, rest.language);
+  return <CloverMetadata value={items} renderValue={renderValue} {...rest} />;
 }
 
 export function RequiredStatement({ manifest, requiredStatement, ...rest }) {
@@ -284,7 +318,14 @@ export function RequiredStatement({ manifest, requiredStatement, ...rest }) {
   ) {
     return null;
   }
-  return <CloverRequiredStatement value={stmt} {...rest} />;
+  // Clover's RequiredStatement hands `renderValue` to its list, as Metadata does.
+  return (
+    <CloverRequiredStatement
+      value={stmt}
+      renderValue={(item) => renderHtmlValue(item, rest.language)}
+      {...rest}
+    />
+  );
 }
 
 export const Primitives = {
