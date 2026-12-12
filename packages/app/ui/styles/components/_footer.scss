@@ -11,12 +11,14 @@
     color: var(--color-gray-muted);
   }
 
+  // The page's column and inset (`<Container>`, `max-w-content`): the footer's words start
+  // where the page's do.
   .canopy-footer__inner {
     box-sizing: border-box;
     margin: 0 auto;
     width: 100%;
-    max-width: 80rem;
-    padding: 2.618rem clamp(1rem, 3vw, 2rem) 4.236rem;
+    max-width: var(--canopy-container-content, 75rem);
+    padding: 2.618rem 1.618rem 4.236rem;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
