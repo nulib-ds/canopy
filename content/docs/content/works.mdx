@@ -18,7 +18,9 @@ short hash to keep routes unique.
    comes with the layout's `canopy-work--layout` and `canopy-work--primary` classes, and its name
    with `common.actions.widen_viewer` in `locale.yml`.
 2. **Metadata** — The manifest `label`, `summary`, `metadata`, and `requiredStatement` are rendered as
-   description lists. Metadata labels that match entries in `canopy.yml → metadata` gain facet links
+   description lists. A value IIIF reads as HTML (one wrapped in `<` and `>`) keeps the links,
+   paragraphs and emphasis the Presentation API allows; Canopy drops other markup. Metadata labels
+   that match entries in `canopy.yml → metadata` gain facet links
    to `/search` pre-filtered by that label/value. Wherever the metadata has the page's whole width,
    under a widened viewer or on a narrow window, it runs in up to three columns; the attribution
    and the manifest's id keep the whole width.

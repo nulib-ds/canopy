@@ -25,6 +25,38 @@ const MANIFEST = {
   __canopyMetadataFacets: [{ label: 'Subject', normalized: 'subject', slug: 'subject' }],
 };
 
+// Values IIIF reads as HTML (Presentation 3.0 §4.5), with what a sanitizer must remove.
+const HTML_MANIFEST = {
+  summary: { en: ['<p>Color plates of <i>four</i> models.</p>'] },
+  metadata: [
+    {
+      label: { en: ['Finding aid'] },
+      value: { en: ["<a href='https://example.org/aid' onclick='steal()'>The guide</a>"] },
+    },
+    {
+      label: { en: ['Note'] },
+      value: {
+        en: [
+          '<p>One.<script>steal()</script></p><ul><li>Two</li><li>three</li></ul>' +
+            '<p><a href="javascript:steal()">Four</a> <a href="/local">five</a> ' +
+            '<img src="https://example.org/a.jpg"><img src="data:x"></p><p> </p>',
+        ],
+      },
+    },
+    { label: { en: ['Title'] }, value: { ar: ['<span>كتاب الطبيخ</span>'] } },
+    { label: { en: ['Date'] }, value: { none: ['1896 & after'] } },
+  ],
+  requiredStatement: {
+    label: { en: ['Rights'] },
+    value: {
+      en: [
+        '<p>Courtesy of <b>the library</b>.</p>' +
+          '<p><a href="https://example.org/library"><img src="https://example.org/logo.png"></a></p>',
+      ],
+    },
+  },
+};
+
 // Renders each case with the SSR bundle in a child process (the UI bundle is ESM)
 // and returns the markup by case name.
 function render() {
@@ -34,6 +66,7 @@ function render() {
     const ui = await import('@nulib/canopy/ui/server');
     const h = React.createElement;
     const manifest = ${JSON.stringify(MANIFEST)};
+    const htmlManifest = ${JSON.stringify(HTML_MANIFEST)};
     const Custom = ({ value }) => h('em', null, 'Dated ' + value);
     const cases = {
       viewer: h(ui.Viewer, { iiifContent: manifest.id }),
@@ -63,6 +96,9 @@ function render() {
         customValueContent: [{ matchingLabel: { en: ['Date'] }, Content: h(Custom) }],
       }),
       requiredStatement: h(ui.RequiredStatement, { manifest }),
+      summaryHtml: h(ui.Summary, { manifest: htmlManifest, as: 'p', className: 'canopy-lead' }),
+      metadataHtml: h(ui.Metadata, { manifest: htmlManifest }),
+      requiredStatementHtml: h(ui.RequiredStatement, { manifest: htmlManifest }),
       empty: h(React.Fragment, null,
         h(ui.Label, { manifest: {} }),
         h(ui.Summary, { manifest: {} }),
@@ -219,6 +255,41 @@ describe('manifest primitives', () => {
     expect(html.requiredStatement).toBe(
       '<dl class="clover-required-statement"><div data-label="attribution">' +
         '<dt lang="en">Attribution</dt><dd lang="en">Courtesy of the library</dd></div></dl>',
+    );
+  });
+
+  // Clover sanitizes HTML only once a page mounts, and Canopy's pages render on the
+  // server, so Canopy sanitizes it there, by Clover's rules: the tags IIIF allows, http(s)
+  // and mailto URLs, an image's `alt`, and a block's words kept apart.
+  test('Summary keeps the HTML IIIF allows, in a div where it holds a paragraph', () => {
+    expect(html.summaryHtml.replace(/ id="[^"]*"/, '')).toBe(
+      '<div class="clover-read-more"><div class="clover-summary canopy-lead"' +
+        ' style="--clover-summary-lines:none" data-read-more="" lang="en">' +
+        '<p>Color plates of <i>four</i> models.</p></div></div>',
+    );
+  });
+
+  test('Metadata keeps the HTML IIIF allows in a value, sanitized', () => {
+    expect(html.metadataHtml).toBe(
+      '<dl class="clover-metadata">' +
+        '<div data-label="finding-aid"><dt lang="en">Finding aid</dt><dd><span lang="en">' +
+        '<a href="https://example.org/aid">The guide</a></span></dd></div>' +
+        '<div data-label="note"><dt lang="en">Note</dt><dd><div lang="en"><p>One.</p>' +
+        ' Two three <p><a>Four</a> <a>five</a> <img src="https://example.org/a.jpg" alt=""></p>' +
+        '</div></dd></div>' +
+        '<div data-label="title"><dt lang="en">Title</dt><dd><span lang="ar" dir="rtl">' +
+        '<span>كتاب الطبيخ</span></span></dd></div>' +
+        '<div data-label="date"><dt lang="en">Date</dt><dd>1896 &amp; after</dd></div>' +
+        '</dl>',
+    );
+  });
+
+  test('RequiredStatement keeps the HTML IIIF allows; a lone image names its link', () => {
+    expect(html.requiredStatementHtml).toBe(
+      '<dl class="clover-required-statement"><div data-label="rights">' +
+        '<dt lang="en">Rights</dt><dd><div lang="en">' +
+        '<p>Courtesy of <b>the library</b>.</p><p><a href="https://example.org/library">' +
+        '<img src="https://example.org/logo.png" alt="example.org"></a></p></div></dd></div></dl>',
     );
   });
 
